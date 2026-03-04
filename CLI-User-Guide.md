@@ -1,7 +1,3 @@
----
-title: CLI User Guide
----
-
 # track CLI — User Guide
 
 `track` is a unified command-line interface for interacting with issue trackers and knowledge bases. It supports **YouTrack**, **Jira**, **GitHub**, and **GitLab** backends through a single consistent command surface.
@@ -140,6 +136,12 @@ track i s "project: PROJ #Unresolved" --all
 track issue create -p PROJ -s "Bug: login fails"
 track issue create -p PROJ -s "Title" -d "Description" --tag bug --tag high-priority
 track issue create -p PROJ -s "Title" --field "Priority=High" --field "Type=Bug"
+
+# Create with a parent (subtask)
+track issue create -p PROJ -s "Child task" --parent PROJ-10
+track -b jira issue create -p PROJ -s "Subtask" --parent PROJ-10
+track -b github issue create -p owner/repo -s "Sub-issue" --parent 5
+track -b gitlab issue create -p mygroup/myproject -s "Task" --parent 3
 ```
 
 ### Update an issue
@@ -149,7 +151,29 @@ track issue update PROJ-42 --summary "New title"
 track issue update PROJ-42 --state "In Progress"
 track issue update PROJ-42 --description "Updated desc"
 track issue update PROJ-42 --state closed        # GitHub: close instead of delete
+
+# Re-parent an issue
+track issue update PROJ-42 --parent PROJ-10
 ```
+
+### Link issues
+
+```bash
+# General links
+track issue link PROJ-1 PROJ-2 -t relates     # Relates to
+track issue link PROJ-1 PROJ-2 -t depends     # Depends on
+track issue link PROJ-1 PROJ-2 -t duplicates  # Duplicates
+
+# Parent-child / subtask links (works across all backends)
+track issue link CHILD PARENT -t subtask       # Set CHILD as subtask of PARENT
+track issue link PARENT CHILD -t parent        # Set PARENT as parent of CHILD
+```
+
+Each backend handles subtask/parent links natively:
+- **YouTrack**: Uses subtask issue links
+- **Jira**: Sets the `parent` field (requires compatible issue types, e.g. Epic → Task)
+- **GitHub**: Uses the Sub-Issues API
+- **GitLab**: Uses the GraphQL work item hierarchy API (parent must be Issue type, child must be Task type)
 
 ---
 
@@ -186,7 +210,7 @@ track article tree [-p PROJECT]           # Show article tree
 
 When using the GitHub backend, articles map to GitHub Wiki pages. The wiki is cloned locally to `~/.cache/track/wikis/<owner>/<repo>/` and synced on each operation.
 
-Slug is derived automatically from the article title (lowercase, spaces → hyphens).
+Slug is derived automatically from the article title (lowercase, spaces to hyphens).
 
 ---
 
@@ -235,7 +259,7 @@ All search and list commands support:
 When a full page is returned and more results exist, `track` prints a hint to stderr:
 
 ```
-ℹ 20 results shown — use --limit / --skip to paginate, or --all to fetch everything.
+i 20 results shown — use --limit / --skip to paginate, or --all to fetch everything.
 ```
 
 ---
@@ -275,16 +299,23 @@ track config keys       # List all config keys
 
 | Feature | YouTrack | Jira | GitHub | GitLab |
 |---------|----------|------|--------|--------|
-| Issues (CRUD) | ✅ | ✅ | ✅ | ✅ |
-| Issue links | ✅ | ✅ | ❌ (reference via #N) | ✅ |
-| Delete issue | ✅ | ✅ | ❌ (close only) | ✅ |
-| Comments | ✅ | ✅ | ✅ | ✅ |
-| Tags / Labels | ✅ | ✅ | ✅ | ✅ |
-| Projects | ✅ | ✅ | repos | ✅ |
-| Create project | ✅ | ✅ | ❌ | ❌ |
-| Knowledge base | ✅ articles | ❌ | ✅ wiki | ❌ |
-| Subtasks | ✅ | ✅ | ❌ | ❌ |
-| Custom fields | ✅ | ✅ | simulated | simulated |
+| Issues (CRUD) | Yes | Yes | Yes | Yes |
+| Issue links | Yes | Yes | No (reference via #N) | Yes |
+| Subtasks / Parent | Yes (link) | Yes (parent field) | Yes (sub-issues API) | Yes (GraphQL API) |
+| Delete issue | Yes | Yes | No (close only) | Yes |
+| Comments | Yes | Yes | Yes | Yes |
+| Tags / Labels | Yes | Yes | Yes | Yes |
+| Projects | Yes | Yes | repos | Yes |
+| Create project | Yes | Yes | No | No |
+| Knowledge base | Yes (articles) | No | Yes (wiki) | No |
+| Custom fields | Yes | Yes | simulated | simulated |
+
+### Backend-specific notes
+
+- **YouTrack**: Bearer token auth. Uses `$type` discriminators for polymorphic JSON. POST for updates. Subtasks via issue links.
+- **Jira**: Basic Auth (email + API token). Uses ADF (Atlassian Document Format) for rich text. Parent-child requires compatible types (e.g. Epic as parent of Task). JQL for search.
+- **GitHub**: Bearer token auth. Repository-scoped (owner/repo). Issues use numeric IDs. Cannot delete issues (close instead). No general issue links. Subtasks via Sub-Issues REST API. Wiki pages for knowledge base.
+- **GitLab**: Private token auth. Project-scoped (project_id). Issues use IID with `#` prefix (e.g. `#42`). PUT for updates. Subtasks via GraphQL work item hierarchy (parent = Issue type, child = Task type). Notes = comments.
 
 ---
 
@@ -294,3 +325,5 @@ track config keys       # List all config keys
 2. Use `track -o json` for structured output that AI can parse reliably.
 3. Use `track cache refresh --if-stale` to avoid redundant API calls.
 4. Issue IDs are always `PROJECT-NUMBER` (e.g. `DEMO-42`) for YouTrack/Jira; `NUMBER` for GitHub; `#NUMBER` for GitLab.
+5. Use `--parent` on `issue create` or `issue update` to set parent-child relationships across all backends.
+6. Use `issue link -t subtask` or `issue link -t parent` for post-creation parent-child changes.
