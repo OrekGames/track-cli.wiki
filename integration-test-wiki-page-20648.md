@@ -1,0 +1,1 @@
+This page was created by the integration test suite.
