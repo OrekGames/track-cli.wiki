@@ -190,7 +190,7 @@ track project create -n "Name" -s SHORT  # Create project (YouTrack/Jira only)
 
 ## Article / Knowledge Base commands
 
-Supported backends: **YouTrack** (articles), **GitHub** (wiki pages).
+Supported backends: **YouTrack** (articles), **Jira** (Confluence), **GitHub** (wiki pages).
 
 ```bash
 track article list [-p PROJECT]           # List articles
@@ -306,14 +306,14 @@ track config keys       # List all config keys
 | Comments | Yes | Yes | Yes | Yes |
 | Tags / Labels | Yes | Yes | Yes | Yes |
 | Projects | Yes | Yes | repos | Yes |
-| Create project | Yes | Yes | No | No |
-| Knowledge base | Yes (articles) | No | Yes (wiki) | No |
+| Create project | Yes | No | No | No |
+| Knowledge base | Yes (articles) | Yes (Confluence) | Yes (wiki) | No |
 | Custom fields | Yes | Yes | simulated | simulated |
 
 ### Backend-specific notes
 
 - **YouTrack**: Bearer token auth. Uses `$type` discriminators for polymorphic JSON. POST for updates. Subtasks via issue links.
-- **Jira**: Basic Auth (email + API token). Uses ADF (Atlassian Document Format) for rich text. Parent-child requires compatible types (e.g. Epic as parent of Task). JQL for search.
+- **Jira**: Basic Auth (email + API token). Uses ADF (Atlassian Document Format) for rich text. Parent-child requires compatible types (e.g. Epic as parent of Task). JQL for search. Knowledge base via Confluence API (uses numeric page/space IDs).
 - **GitHub**: Bearer token auth. Repository-scoped (owner/repo). Issues use numeric IDs. Cannot delete issues (close instead). No general issue links. Subtasks via Sub-Issues REST API. Wiki pages for knowledge base.
 - **GitLab**: Private token auth. Project-scoped (project_id). Issues use IID with `#` prefix (e.g. `#42`). PUT for updates. Subtasks via GraphQL work item hierarchy (parent = Issue type, child = Task type). Notes = comments.
 
